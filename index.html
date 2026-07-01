@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MMS - OCR Extrator de Texto Online</title>
+    <!-- Script do Tesseract.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #0056b3;
+            --primary-hover: #004085;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #cccccc;
+            --success-color: #28a745;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #002d62, #0056b3);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 24px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        header p {
+            font-size: 14px;
+            color: #4da3ff;
+            margin-top: 5px;
+        }
+
+        .workspace {
+            padding: 30px;
+        }
+
+        /* Área de Upload e Captura */
+        .drop-zone {
+            border: 2px dashed var(--primary-color);
+            border-radius: 6px;
+            padding: 30px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone:hover {
+            background: #e9ecef;
+        }
+
+        .drop-zone p {
+            font-size: 16px;
+            color: #555;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone span {
+            font-size: 13px;
+            color: #888;
+            display: block;
+            margin-top: 5px;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* Preview da imagem selecionada */
+        #preview-container {
+            display: none;
+            text-align: center;
+            margin-bottom: 20px;
+            background: #eee;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        #imagePreview {
+            max-width: 100%;
+            max-height: 250px;
+            border-radius: 4px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* Status de Processamento */
+        .status-container {
+            display: none;
+            margin-bottom: 20px;
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 4px;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .progress-bar-bg {
+            background: #ccc;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            background: var(--primary-color);
+            height: 100%;
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        /* Área de Resultado */
+        .result-section {
+            margin-top: 10px;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .result-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #002d62;
+            text-transform: uppercase;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 15px;
+            line-height: 1.5;
+            outline: none;
+            resize: vertical;
+            background: #fff;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-success {
+            background-color: var(--success-color);
+        }
+        .btn-success:hover {
+            background-color: #218838;
+        }
+
+        footer {
+            text-align: center;
+            padding: 15px;
+            font-size: 12px;
+            color: #777;
+            background: #f1f1f1;
+            border-top: 1px solid #e1e1e1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>MMS Transcritor OCR</h1>
+            <p>Transforme prints e imagens em texto copiável instantaneamente</p>
+        </header>
+
+        <div class="workspace">
+            
+            <!-- Zona de Upload / Clique ou Colar -->
+            <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+                <p><strong>Clique para buscar a imagem</strong> ou de um <strong>Ctrl + V</strong> para colar o seu print aqui</p>
+                <span>Formatos suportados: PNG, JPG, JPEG, BMP</span>
+                <input type="file" id="fileInput" accept="image/*" onchange="manipularArquivo(this.files[0])">
+            </div>
+
+            <!-- Preview da Imagem Carregada -->
+            <div id="preview-container">
+                <p style="font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #555;">Imagem Selecionada:</p>
+                <img id="imagePreview" src="" alt="Preview">
+            </div>
+
+            <!-- Feedback de Carregamento -->
+            <div class="status-container" id="statusContainer">
+                <span id="statusText" style="font-weight: bold; font-size: 14px; color: #002d62;">Iniciando o motor OCR...</span>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="progressBar"></div>
+                </div>
+            </div>
+
+            <!-- Campo com o Resultado Transcrito -->
+            <div class="result-section">
+                <div class="result-header">
+                    <div class="result-title">Texto Extraído:</div>
+                    <button class="btn btn-success" id="btnCopiar" onclick="copiarTexto()" disabled>Copiar Texto</button>
+                </div>
+                <textarea id="outputText" placeholder="O texto extraído da sua imagem aparecerá aqui para você copiar..."></textarea>
+            </div>
+
+        </div>
+
+        <footer>
+            MMS Suporte Logística - Processamento local e seguro direto no navegador.
+        </footer>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('imagePreview');
+        const statusContainer = document.getElementById('statusContainer');
+        const statusText = document.getElementById('statusText');
+        const progressBar = document.getElementById('progressBar');
+        const outputText = document.getElementById('outputText');
+        const btnCopiar = document.getElementById('btnCopiar');
+
+        // Escuta o comando de colar do teclado (Ctrl+V) em qualquer lugar da tela
+        window.addEventListener('paste', function(e) {
+            const itens = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let i = 0; i < itens.length; i++) {
+                if (itens[i].type.indexOf('image') !== -1) {
+                    const arquivoBlob = itens[i].getAsFile();
+                    manipularArquivo(arquivoBlob);
+                    break;
+                }
+            }
+        });
+
+        // Suporte para arrastar e soltar arquivos (Drag & Drop)
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.background = "#e9ecef";
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.style.background = "#f8f9fa";
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.background = "#f8f9fa";
+            if (e.dataTransfer.files.length > 0) {
+                manipularArquivo(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Processa a imagem e aciona o Tesseract OCR
+        function manipularArquivo(arquivo) {
+            if (!arquivo || !arquivo.type.startsWith('image/')) {
+                alert('Por favor, selecione ou cole um arquivo de imagem válido.');
+                return;
+            }
+
+            // Exibe o Preview da Imagem
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                previewContainer.style.display = 'block';
+                executarOCR(e.target.result);
+            }
+            reader.readAsDataURL(arquivo);
+        }
+
+        // Motor de Reconhecimento Óptico de Caracteres
+        async function executarOCR(imagemBase64) {
+            statusContainer.style.display = 'block';
+            outputText.value = '';
+            btnCopiar.disabled = true;
+            btnCopiar.innerText = 'Copiar Texto';
+            
+            try {
+                // Executa o reconhecimento focado em Português ('por')
+                await Tesseract.recognize(
+                    imagemBase64,
+                    'por',
+                    {
+                        logger: m => {
+                            // Atualiza a barra de progresso em tempo real
+                            if (m.status === 'recognizing text') {
+                                statusText.innerText = `Lendo e transcrevendo caracteres: ${Math.round(m.progress * 100)}%`;
+                                progressBar.style.width = `${m.progress * 100}%`;
+                            } else {
+                                statusText.innerText = 'Carregando dicionários de Português...';
+                                progressBar.style.width = '20%';
+                            }
+                        }
+                    }
+                ).then(({ data: { text } }) => {
+                    statusContainer.style.display = 'none';
+                    if (text && text.trim() !== '') {
+                        outputText.value = text;
+                        btnCopiar.disabled = false;
+                    } else {
+                        outputText.value = 'Não foi possível detectar nenhum texto legível nesta imagem. Certifique-se de que a imagem tenha boa nitidez.';
+                    }
+                });
+
+            } catch (erro) {
+                console.error(erro);
+                statusContainer.style.display = 'none';
+                alert('Ocorreu um erro ao tentar processar a imagem. Tente novamente.');
+            }
+        }
+
+        // Função rápida para copiar o resultado para a área de transferência do celular/PC
+        function copiarTexto() {
+            if (!outputText.value) return;
+            
+            outputText.select();
+            outputText.setSelectionRange(0, 99999); // Suporte para Celular
+
+            navigator.clipboard.writeText(outputText.value).then(() => {
+                btnCopiar.innerText = 'Copiado!';
+                setTimeout(() => {
+                    btnCopiar.innerText = 'Copiar Texto';
+                }, 2000);
+            }).catch(() => {
+                alert('Falha ao copiar automaticamente. Selecione o texto manualmente e copie.');
+            });
+        }
+    </script>
+</body>
+</html>
